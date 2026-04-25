@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PlantGuard — Disease Detection</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0c0f0a;
+      --surface: #141a10;
+      --surface2: #1c2518;
+      --border: #2a3425;
+      --accent: #7ec850;
+      --accent2: #b5e48c;
+      --text: #e8f0e0;
+      --muted: #6b7f5e;
+      --danger: #e05c5c;
+      --warn: #e0a040;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.3;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 48px 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 56px;
+    }
+
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: var(--accent);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+
+    .logo-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    .badge {
+      margin-left: auto;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      margin-bottom: 48px;
+    }
+
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(32px, 6vw, 52px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -1px;
+      margin-bottom: 14px;
+    }
+
+    .hero h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 480px;
+      line-height: 1.6;
+    }
+
+    /* ── Upload Zone ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 20px;
+      padding: 48px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      background: var(--surface);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--surface2);
+    }
+
+    .upload-zone.has-image {
+      border-style: solid;
+      border-color: var(--accent);
+      padding: 0;
+    }
+
+    .upload-icon {
+      font-size: 40px;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    .upload-zone h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .upload-zone p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    #preview-img {
+      width: 100%;
+      max-height: 360px;
+      object-fit: cover;
+      border-radius: 18px;
+      display: none;
+    }
+
+    #file-input { display: none; }
+
+    /* ── Supported chips ── */
+    .chip-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* ── Analyze Button ── */
+    .btn-analyze {
+      width: 100%;
+      padding: 16px;
+      background: var(--accent);
+      color: #0c0f0a;
+      border: none;
+      border-radius: 14px;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+      margin-bottom: 40px;
+    }
+
+    .btn-analyze:hover { background: var(--accent2); transform: translateY(-1px); }
+    .btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    /* ── Loader ── */
+    .loader {
+      display: none;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Result Card ── */
+    .result-card {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      animation: slideUp 0.4s ease;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-header {
+      padding: 24px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .disease-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .result-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .confidence-badge {
+      margin-left: auto;
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .result-body { padding: 24px 28px; }
+
+    .severity-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .severity-tag {
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid;
+    }
+
+    .severity-none  { color: #27ae60; border-color: #27ae60; background: #27ae6015; }
+    .severity-medium { color: var(--warn); border-color: var(--warn); background: #e0a04015; }
+    .severity-high  { color: var(--danger); border-color: var(--danger); background: #e05c5c15; }
+
+    .result-desc {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    /* ── Treatment Section ── */
+    .treatment-section h4 {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .treatment-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .treatment-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .treatment-item::before {
+      content: '→';
+      color: var(--accent);
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ── Probability Bars ── */
+    .prob-section {
+      padding: 20px 28px;
+      border-top: 1px solid var(--border);
+    }
+
+    .prob-section h4 {
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .prob-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
+    .prob-label { width: 180px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prob-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 6px; overflow: hidden; }
+    .prob-bar { height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.8s ease; }
+    .prob-pct { width: 45px; text-align: right; font-weight: 500; }
+
+    /* ── Error ── */
+    .error-box {
+      display: none;
+      background: #1a0f0f;
+      border: 1px solid var(--danger);
+      border-radius: 14px;
+      padding: 16px 20px;
+      color: var(--danger);
+      font-size: 14px;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-icon">🌿</div>
+    <div class="logo-text">Plant<span>Guard</span></div>
+    <div class="badge">AI · v1.0</div>
+  </header>
+
+  <div class="hero">
+    <h1>Detect leaf disease<br/><em>before it spreads.</em></h1>
+    <p>Upload a photo of a plant leaf. Our model will identify the disease and suggest immediate treatment steps.</p>
+  </div>
+
+  <!-- Upload Zone -->
+  <div class="upload-zone" id="upload-zone">
+    <span class="upload-icon">📷</span>
+    <h3>Drop your leaf image here</h3>
+    <p>or click to browse — JPG, PNG supported</p>
+    <img id="preview-img" alt="Preview"/>
+  </div>
+
+  <input type="file" id="file-input" accept="image/*"/>
+
+  <!-- Supported diseases -->
+  <div class="chip-row">
+    <span class="chip">🍅 Tomato Early Blight</span>
+    <span class="chip">🥔 Potato Early Blight</span>
+    <span class="chip">✅ Healthy Leaf</span>
+  </div>
+
+  <button class="btn-analyze" id="btn-analyze" disabled>Analyze Leaf</button>
+
+  <!-- Loader -->
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    <p style="color: var(--muted); font-size: 14px;">Analyzing leaf pattern...</p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="error-box"></div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card">
+    <div class="result-header">
+      <div class="disease-dot" id="r-dot"></div>
+      <div class="result-name" id="r-name"></div>
+      <div class="confidence-badge" id="r-conf"></div>
+    </div>
+    <div class="result-body">
+      <div class="severity-row">
+        <div class="severity-tag" id="r-severity"></div>
+      </div>
+      <p class="result-desc" id="r-desc"></p>
+      <div class="treatment-section">
+        <h4>Recommended Actions</h4>
+        <div class="treatment-list" id="r-treatment"></div>
+      </div>
+    </div>
+    <div class="prob-section">
+      <h4>All Probabilities</h4>
+      <div id="r-probs"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const uploadZone = document.getElementById('upload-zone');
+  const fileInput  = document.getElementById('file-input');
+  const previewImg = document.getElementById('preview-img');
+  const btnAnalyze = document.getElementById('btn-analyze');
+  const loader     = document.getElementById('loader');
+  const resultCard = document.getElementById('result-card');
+  const errorBox   = document.getElementById('error-box');
+
+  let selectedFile = null;
+
+  // Click to open file picker
+  uploadZone.addEventListener('click', () => fileInput.click());
+
+  // Drag & drop
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      previewImg.src = e.target.result;
+      previewImg.style.display = 'block';
+      uploadZone.querySelector('span').style.display = 'none';
+      uploadZone.querySelector('h3').style.display = 'none';
+      uploadZone.querySelector('p').style.display = 'none';
+      uploadZone.classList.add('has-image');
+      btnAnalyze.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Analyze
+  btnAnalyze.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    // Reset UI
+    resultCard.style.display = 'none';
+    errorBox.style.display = 'none';
+    loader.style.display = 'block';
+    btnAnalyze.disabled = true;
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    try {
+      const res = await fetch('/predict', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+
+      // Populate result card
+      document.getElementById('r-dot').style.background = data.color;
+      document.getElementById('r-name').textContent = data.display_name;
+      document.getElementById('r-conf').textContent = data.confidence + '%';
+      document.getElementById('r-desc').textContent = data.description;
+
+      // Severity tag
+      const sevEl = document.getElementById('r-severity');
+      sevEl.textContent = 'Severity: ' + data.severity;
+      sevEl.className = 'severity-tag severity-' + data.severity.toLowerCase();
+
+      // Treatment steps
+      const treatEl = document.getElementById('r-treatment');
+      treatEl.innerHTML = data.treatment
+        .map(t => `<div class="treatment-item">${t}</div>`)
+        .join('');
+
+      // Probability bars
+      const probsEl = document.getElementById('r-probs');
+      probsEl.innerHTML = Object.entries(data.all_probabilities)
+        .sort((a,b) => b[1] - a[1])
+        .map(([cls, pct]) => `
+          <div class="prob-row">
+            <div class="prob-label">${cls.replace(/_/g,' ').replace(/--/g,' — ')}</div>
+            <div class="prob-bar-wrap">
+              <div class="prob-bar" style="width: ${pct}%"></div>
+            </div>
+            <div class="prob-pct">${pct}%</div>
+          </div>
+        `).join('');
+
+      loader.style.display = 'none';
+      resultCard.style.display = 'block';
+
+    } catch (err) {
+      loader.style.display = 'none';
+      errorBox.style.display = 'block';
+      errorBox.textContent = 'Error: ' + err.message;
+    } finally {
+      btnAnalyze.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
